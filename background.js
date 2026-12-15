@@ -425,7 +425,7 @@ async function handleGenerateComment({ userText, aiText, remainPct, triggerType,
     personaBlock,
     '',
     '【输出格式要求】',
-    '- 句首必须带一个表情标签，只能从 [xd]、[grin]、[eat]、[idle] 中选一个（[xd]激动/害羞/炸毛，[grin]得意/嘲讽/坏笑，[eat]吃东西/吃瓜惊叹，[idle]冷淡/嫌弃/平静）。',
+    '- 句首必须带一个表情标签，只能从 [idle]、[eat]、[xd]、[grin]、[angry]、[smug]、[shy]、[love]、[sleep]、[cry]、[shock]、[disgust]、[think]、[dizzy] 中选一个（[xd]开心/激动，[grin]坏笑/调皮，[eat]吃东西/吃瓜，[angry]生气/炸毛，[smug]得意/嘲讽，[shy]害羞/脸红，[love]喜爱/贴贴，[sleep]困倦/摸鱼，[cry]委屈/破防，[shock]震惊/吓到，[disgust]嫌弃/无语，[think]思考/疑惑，[dizzy]晕乎/懵圈，[idle]平静/冷淡）。',
     '- 标签后紧跟一句台词，长度 12~34 字，口语生动自然，可适当搭配颜文字或标点表达情绪，不加引号和解释。',
     `- 请强烈体现当前好感度【${stage.label} (${affection})】的真实态度！${antiRepeatBlock}`
   ].join('\n');
@@ -512,10 +512,12 @@ async function handleGenerateComment({ userText, aiText, remainPct, triggerType,
   // 阅后即焚：立即释放内存中的所有帧，绝不落盘存储
   frames.length = 0;
 
-  const validMoods = ['xd', 'grin', 'eat', 'idle'];
+  const validMoods = ['idle', 'eat', 'xd', 'grin', 'angry', 'smug', 'shy', 'love', 'sleep', 'cry', 'shock', 'disgust', 'think', 'dizzy'];
   const cleaned = result.rawReply.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
   const match = cleaned.match(/^\[([a-z]+)\]\s*(.+)$/is);
-  let finalMood = triggerType === 'feed' ? 'eat' : (affection <= -45 ? 'idle' : (activeTrait.id === 'mesugaki' || activeTrait.id === 'sharp' ? 'grin' : 'xd'));
+  let finalMood = triggerType === 'feed'
+    ? (feedInfo && feedInfo.delta < 0 ? 'disgust' : 'love')
+    : (affection <= -70 ? 'angry' : affection <= -20 ? 'disgust' : affection >= 80 ? 'love' : (activeTrait.id === 'mesugaki' ? 'smug' : activeTrait.id === 'sharp' ? 'grin' : 'xd'));
   let finalText = cleaned.replace(/^\[.*?\]\s*/, '').trim();
 
   if (match && validMoods.includes(match[1].toLowerCase())) {

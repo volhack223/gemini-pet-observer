@@ -121,6 +121,9 @@
     autoPageComment: true,
     autoPageCooldownSec: 20,
     visionEnabled: true,
+    skin: 'heterochromia',
+    pokeSound: 'boing',
+    turnQuotaToast: true,
     hiddenHosts: []
   };
 
@@ -204,16 +207,69 @@
     return { label: '满级羁绊', color: '#db2777', emoji: '💖' };
   }
 
-  const SPRITES = {
-    idle: chrome.runtime.getURL('idle.webp'),
-    xd: chrome.runtime.getURL('xd.webp'),
-    eat: chrome.runtime.getURL('eat.webp'),
-    grin: chrome.runtime.getURL('grin.webp')
+  const SKIN_SPRITES = {
+    heterochromia: {
+      idle: chrome.runtime.getURL('skins/heterochromia/idle.webp'),
+      xd: chrome.runtime.getURL('skins/heterochromia/xd.webp'),
+      eat: chrome.runtime.getURL('skins/heterochromia/eat.webp'),
+      grin: chrome.runtime.getURL('skins/heterochromia/grin.webp'),
+      wait: chrome.runtime.getURL('skins/heterochromia/wait.webp'),
+      angry: chrome.runtime.getURL('skins/heterochromia/angry.webp'),
+      cry: chrome.runtime.getURL('skins/heterochromia/cry.webp'),
+      disgust: chrome.runtime.getURL('skins/heterochromia/disgust.webp'),
+      dizzy: chrome.runtime.getURL('skins/heterochromia/dizzy.webp'),
+      love: chrome.runtime.getURL('skins/heterochromia/love.webp'),
+      shock: chrome.runtime.getURL('skins/heterochromia/shock.webp'),
+      shy: chrome.runtime.getURL('skins/heterochromia/shy.webp'),
+      sleep: chrome.runtime.getURL('skins/heterochromia/sleep.webp'),
+      smug: chrome.runtime.getURL('skins/heterochromia/smug.webp'),
+      think: chrome.runtime.getURL('skins/heterochromia/think.webp')
+    },
+    purple: {
+      idle: chrome.runtime.getURL('idle.webp'),
+      xd: chrome.runtime.getURL('xd.webp'),
+      eat: chrome.runtime.getURL('eat.webp'),
+      grin: chrome.runtime.getURL('grin.webp'),
+      wait: chrome.runtime.getURL('think.webp'),
+      angry: chrome.runtime.getURL('angry.webp'),
+      cry: chrome.runtime.getURL('cry.webp'),
+      disgust: chrome.runtime.getURL('disgust.webp'),
+      dizzy: chrome.runtime.getURL('dizzy.webp'),
+      love: chrome.runtime.getURL('love.webp'),
+      shock: chrome.runtime.getURL('shock.webp'),
+      shy: chrome.runtime.getURL('shy.webp'),
+      sleep: chrome.runtime.getURL('sleep.webp'),
+      smug: chrome.runtime.getURL('smug.webp'),
+      think: chrome.runtime.getURL('think.webp')
+    }
   };
-  Object.values(SPRITES).forEach((url) => {
-    const img = new Image();
-    img.src = url;
+  Object.values(SKIN_SPRITES).forEach((pack) => {
+    Object.values(pack).forEach((url) => {
+      const img = new Image();
+      img.src = url;
+    });
   });
+
+  function getActiveSprites() {
+    return SKIN_SPRITES[state.skin] || SKIN_SPRITES.heterochromia;
+  }
+
+  const POKE_SOUNDS = {
+    boing: chrome.runtime.getURL('sounds/boing_release.wav'),
+    nya: chrome.runtime.getURL('sounds/nya_release.wav'),
+    duck: chrome.runtime.getURL('sounds/duck_release.wav'),
+    combo: chrome.runtime.getURL('sounds/combo_chime.wav')
+  };
+
+  function playPokeSound(forceKey) {
+    const key = forceKey || state.pokeSound || 'boing';
+    if (key === 'mute' || !POKE_SOUNDS[key]) return;
+    try {
+      const audio = new Audio(POKE_SOUNDS[key]);
+      audio.volume = 0.45;
+      audio.play().catch(() => {});
+    } catch {}
+  }
 
   const CUTE_LINES = [
     '喵呜~ 按住我可以随便拖到页面任何地方哦！',
@@ -277,6 +333,24 @@
   shadow.innerHTML = `
     <style>
       * { box-sizing: border-box; }
+      @keyframes pokeParticleFly {
+        0% { opacity: 1; transform: translate(-50%, 0) scale(0.75); }
+        65% { opacity: 0.95; }
+        100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0px)), var(--dy, -48px)) scale(1.18); }
+      }
+      .poke-particle {
+        position: absolute; left: 50%; top: 18%; pointer-events: none; z-index: 30;
+        font-size: 14px; line-height: 1; will-change: transform, opacity;
+        animation: pokeParticleFly 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      .skin-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 2px; }
+      .skin-btn {
+        border: 1.8px solid #cbd5e1; border-radius: 8px; padding: 5px 6px;
+        background: #ffffff; color: #334155; font-size: 11.5px; font-weight: 700;
+        cursor: pointer; transition: all 0.14s ease; text-align: center;
+      }
+      .skin-btn:hover { border-color: #818cf8; background: #eef2ff; }
+      .skin-btn.active { border-color: #202a5c; background: #202a5c; color: #ffffff; box-shadow: 0 2px 8px rgba(32, 42, 92, 0.22); }
       .wrapper { position: relative; display: flex; flex-direction: column; align-items: flex-end; user-select: none; }
       .bubble-container {
         display: flex; flex-direction: column; align-items: center;
@@ -718,6 +792,29 @@
 
           <div class="layout-box">
             <div class="layout-head">
+              <span>🎨 皮肤外观与互动特效</span>
+            </div>
+            <div class="skin-row">
+              <button class="skin-btn active" id="cfg-skin-het" type="button">💗💛 粉金异瞳</button>
+              <button class="skin-btn" id="cfg-skin-purple" type="button">💜 经典紫瞳</button>
+            </div>
+            <div class="switch-line" style="margin-top:4px;">
+              <span>🔊 戳一下音效</span>
+              <select id="cfg-poke-sound" style="border:1.5px solid #cbd5e1;border-radius:6px;padding:2px 6px;font-size:11.5px;background:#ffffff;color:#111827;">
+                <option value="boing">Q 弹叮咚</option>
+                <option value="nya">软萌喵呜</option>
+                <option value="duck">小黄鸭</option>
+                <option value="mute">静音</option>
+              </select>
+            </div>
+            <div class="switch-line">
+              <span>📊 每轮结束冒泡播报本轮额度消耗</span>
+              <input type="checkbox" id="cfg-turn-quota-toast" checked />
+            </div>
+          </div>
+
+          <div class="layout-box">
+            <div class="layout-head">
               <span>🌐 冲浪陪伴设置</span>
               <button class="btn-mini" id="cfg-hide-host" type="button">屏蔽当前网站</button>
             </div>
@@ -854,7 +951,7 @@
         </div>
 
         <div class="pet-box" id="pet-btn" title="按住拖动 · Ctrl+滚轮缩放 · 单击点评网页/戳一戳 · 双击切气泡 · 右键设置">
-          <img id="pet-img" src="${SPRITES.idle}" alt="Pet" />
+          <img id="pet-img" src="${getActiveSprites().idle}" alt="Pet" />
         </div>
       </div>
     </div>
@@ -917,6 +1014,10 @@
   const cfgGlobalModeEl = shadow.getElementById('cfg-global-mode');
   const cfgAutoPageEl = shadow.getElementById('cfg-auto-page');
   const cfgVisionEnabledEl = shadow.getElementById('cfg-vision-enabled');
+  const cfgSkinHetEl = shadow.getElementById('cfg-skin-het');
+  const cfgSkinPurpleEl = shadow.getElementById('cfg-skin-purple');
+  const cfgPokeSoundEl = shadow.getElementById('cfg-poke-sound');
+  const cfgTurnQuotaToastEl = shadow.getElementById('cfg-turn-quota-toast');
   const cfgPageCooldownEl = shadow.getElementById('cfg-page-cooldown');
   const cfgPageCooldownValEl = shadow.getElementById('cfg-page-cooldown-val');
   const cfgPetSizeEl = shadow.getElementById('cfg-pet-size');
@@ -1074,7 +1175,7 @@
     const before = affection;
     setAffection(before + delta);
     playJellyBounce();
-    triggerTempExpression(delta >= 0 ? 'eat' : 'xd', 2600);
+    triggerTempExpression(delta >= 0 ? (delta >= 8 ? 'love' : 'eat') : 'disgust', 2600);
 
     const hasKeysOrLocal = isLocalUrl(aiConfig.apiUrl) || countKeys(aiConfig.apiKeys) > 0;
     if (aiConfig.enabled && aiConfig.apiUrl && hasKeysOrLocal) {
@@ -1291,7 +1392,34 @@
     cfgVisionEnabledEl.checked = state.visionEnabled !== false;
     cfgPageCooldownEl.value = String(cooldownSec);
     cfgPageCooldownValEl.textContent = `${cooldownSec}s`;
+    const activeSkin = state.skin === 'purple' ? 'purple' : 'heterochromia';
+    cfgSkinHetEl.classList.toggle('active', activeSkin === 'heterochromia');
+    cfgSkinPurpleEl.classList.toggle('active', activeSkin === 'purple');
+    cfgPokeSoundEl.value = state.pokeSound || 'boing';
+    cfgTurnQuotaToastEl.checked = state.turnQuotaToast !== false;
   }
+
+  function switchSkin(nextSkin) {
+    state.skin = nextSkin === 'purple' ? 'purple' : 'heterochromia';
+    saveState();
+    applyLayout();
+    updatePetAppearance();
+    playJellyBounce();
+    playPokeSound();
+    spawnPokeParticles(6);
+    showVoiceLine(state.skin === 'heterochromia' ? '换上粉金异瞳皮肤啦，好看吗喵~' : '切回经典紫瞳皮肤咯~', { saveLog: false, durationMs: 3600 });
+  }
+  cfgSkinHetEl.addEventListener('click', () => switchSkin('heterochromia'));
+  cfgSkinPurpleEl.addEventListener('click', () => switchSkin('purple'));
+  cfgPokeSoundEl.addEventListener('change', () => {
+    state.pokeSound = cfgPokeSoundEl.value;
+    saveState();
+    playPokeSound();
+  });
+  cfgTurnQuotaToastEl.addEventListener('change', () => {
+    state.turnQuotaToast = cfgTurnQuotaToastEl.checked;
+    saveState();
+  });
 
   window.addEventListener('resize', applyLayout);
 
@@ -1690,13 +1818,46 @@
     petBtnEl.classList.add('jelly');
   }
 
+  function spawnPokeParticles(count = 6) {
+    const glyphs = ['💗', '✨', '⭐', '💖', '🐾'];
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('span');
+      p.className = 'poke-particle';
+      p.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
+      const dx = Math.round((Math.random() - 0.5) * 90);
+      const dy = -Math.round(36 + Math.random() * 44);
+      p.style.setProperty('--dx', `${dx}px`);
+      p.style.setProperty('--dy', `${dy}px`);
+      p.style.left = `${35 + Math.random() * 30}%`;
+      petBtnEl.appendChild(p);
+      setTimeout(() => p.remove(), 900);
+    }
+  }
+
   let clickDelayTimer = null;
+  let pokeComboCount = 0;
+  let lastPokeAt = 0;
   petBtnEl.addEventListener('click', () => {
     if (dragMoved) return;
     clearTimeout(clickDelayTimer);
     clickDelayTimer = setTimeout(() => {
+      const clickNow = Date.now();
+      pokeComboCount = clickNow - lastPokeAt < 1500 ? pokeComboCount + 1 : 1;
+      lastPokeAt = clickNow;
+      const isCombo = pokeComboCount >= 3;
+      if (isCombo) pokeComboCount = 0;
+
       playJellyBounce();
-      triggerTempExpression(Math.random() < 0.65 ? 'xd' : 'grin', 2400);
+      spawnPokeParticles(isCombo ? 10 : 6);
+      playPokeSound(isCombo ? 'combo' : undefined);
+      const pokePool = affection >= 65
+        ? ['xd', 'love', 'shy']
+        : affection <= -20
+          ? ['angry', 'disgust', 'smug']
+          : ['xd', 'grin', 'shy', 'smug'];
+      const comboMood = affection >= 80 ? 'love' : (affection <= -40 ? 'angry' : 'dizzy');
+      const pokeMood = isCombo ? comboMood : pokePool[Math.floor(Math.random() * pokePool.length)];
+      triggerTempExpression(pokeMood, isCombo ? 2800 : 2400);
       bumpAffectionSlowly(1);
 
       const now = Date.now();
@@ -1705,6 +1866,7 @@
 
       if (canClickAi) {
         lastClickAiTime = now;
+        triggerTempExpression('think', 15000);
         showVoiceLine('喵呜？让我想想…', { durationMs: 15000, saveLog: false });
         cancelPendingAutoPage();
         pageAutoReacted = true;
@@ -1736,7 +1898,7 @@
   shadow.getElementById('oval-card').addEventListener('click', () => {
     if (!isGeminiSite) return;
     triggerSilentSync(true);
-    triggerTempExpression('grin', 1600);
+    triggerTempExpression('think', 1600);
     showVoiceLine('正在帮主人核对最新额度喵…', { saveLog: false });
   });
 
@@ -1747,12 +1909,13 @@
   }
 
   function updatePetAppearance() {
+    const sprites = getActiveSprites();
     const streaming = isAiStreaming();
     petBtnEl.classList.toggle('eating', streaming && !tempSprite);
     let targetKey = 'idle';
-    if (tempSprite && SPRITES[tempSprite]) targetKey = tempSprite;
+    if (tempSprite && sprites[tempSprite]) targetKey = tempSprite;
     else if (streaming) targetKey = 'eat';
-    if (petImgEl.src !== SPRITES[targetKey]) petImgEl.src = SPRITES[targetKey];
+    if (petImgEl.src !== sprites[targetKey]) petImgEl.src = sprites[targetKey];
   }
 
   function extractLatestTurnContext() {
@@ -2031,6 +2194,8 @@
     }
   );
 
+  let pendingTurnBaseline = null;
+
   chrome.storage.onChanged.addListener((changes) => {
     if (changes.geminiPetState?.newValue) {
       const nv = changes.geminiPetState.newValue;
@@ -2041,8 +2206,29 @@
         nv.posRight !== state.posRight ||
         nv.posBottom !== state.posBottom ||
         nv.globalMode !== state.globalMode ||
+        nv.skin !== state.skin ||
+        nv.pokeSound !== state.pokeSound ||
+        nv.turnQuotaToast !== state.turnQuotaToast ||
         JSON.stringify(nv.hiddenHosts || []) !== JSON.stringify(state.hiddenHosts || []);
       state = { ...state, ...nv };
+      if (isGeminiSite && pendingTurnBaseline && nv.lastSyncAt && nv.lastSyncAt > pendingTurnBaseline.ts) {
+        const diff5h = Number((pendingTurnBaseline.fiveHour - Number(nv.exactFiveHourPct)).toFixed(1));
+        const diffW = Number((pendingTurnBaseline.weekly - Number(nv.weeklyRemainPct)).toFixed(1));
+        pendingTurnBaseline = null;
+        if (state.turnQuotaToast !== false && (diff5h > 0 || diffW > 0)) {
+          const parts = [];
+          if (diff5h > 0) parts.push(`5h -${diff5h}%`);
+          if (diffW > 0) parts.push(`周 -${diffW}%`);
+          const remain5h = Math.round(Number(nv.exactFiveHourPct));
+          const hasAi = aiConfig.enabled && (isLocalUrl(aiConfig.apiUrl) || countKeys(aiConfig.apiKeys) > 0);
+          if (!hasAi) {
+            triggerTempExpression('grin', 2400);
+            showVoiceLine(`✨ 本轮消耗 ${parts.join(' · ')}（5h 剩 ${remain5h}%）`, { source: '本轮额度', durationMs: 10000 });
+          } else {
+            recordVoiceLog(`本轮消耗 ${parts.join(' · ')}（5h 剩 ${remain5h}%）`, '本轮额度');
+          }
+        }
+      }
       if (isGeminiSite || layoutChanged) renderUI();
     }
     if (changes.petAiConfig?.newValue) {
@@ -2093,6 +2279,11 @@
       syncedResponseCount = curResponses;
     } else if (curResponses > syncedResponseCount && !isAiStreaming()) {
       syncedResponseCount = curResponses;
+      pendingTurnBaseline = {
+        fiveHour: Number(state.exactFiveHourPct),
+        weekly: Number(state.weeklyRemainPct),
+        ts: Date.now()
+      };
       triggerAiPetReaction('reply_done');
       setTimeout(() => triggerSilentSync(false), 1500);
     } else if (curResponses < syncedResponseCount) {

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Gemini 桌宠观察窗 (Gemini Pet Observer)",
-  "version": "2.1.1",
+  "version": "2.3.0",
   "description": "全网页冲浪 AI 桌宠与 Gemini 无感额度监控：支持视频页 3s/10s/20s 三帧连拍识图、普通页实时截屏识图（阅后即焚零落盘）、自定义冷却、切走取消、性格×行为人设、随机心情、双向好感度投喂与独立对话窗。",
   "icons": {
     "48": "icon.png",
@@ -46,7 +46,9 @@
     {
       "resources": [
         "*.webp",
-        "*.png"
+        "*.png",
+        "skins/*/*.webp",
+        "sounds/*.wav"
       ],
       "matches": [
         "<all_urls>"
